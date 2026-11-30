@@ -23,7 +23,7 @@ def get_data():
     filtered_df = df.drop(columns=["신용등급", "선택"], errors="ignore")
     
     if "기초자산" in filtered_df.columns:
-        br_pattern = chr(60) + r"(?i)br\s*/?" + chr(62)
+        br_pattern = r"(?i)<br\s*/?>"
         filtered_df["기초자산"] = filtered_df["기초자산"].astype(str).str.replace(br_pattern, ", ", regex=True)
         
     return filtered_df
