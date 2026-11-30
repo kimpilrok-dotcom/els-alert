@@ -11,23 +11,22 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from webdriver_manager.core.os_manager import ChromeType
 
-
 def automate_download():
-    import shutil
-    import tempfile
-    from selenium.common.exceptions import TimeoutException
-
-    DOWNLOAD_DIR = tempfile.mkdtemp(prefix="kofia_")
+    DOWNLOAD_DIR = os.path.abspath(os.path.join(os.getcwd(), "downloads"))
+    os.makedirs(DOWNLOAD_DIR, exist_ok=True)
+    
+    for f in glob.glob(os.path.join(DOWNLOAD_DIR, "*.*")):
+        try: os.remove(f)
+        except: pass
 
     options = Options()
-    options.page_load_strategy = "eager"
-
     options.add_argument("--headless=new")
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
     options.add_argument("--disable-gpu")
     options.add_argument("--window-size=1920,1080")
-
+    options.add_argument("user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+    
     prefs = {
         "download.default_directory": DOWNLOAD_DIR,
         "download.prompt_for_download": False,
@@ -35,197 +34,51 @@ def automate_download():
         "safebrowsing.enabled": True,
         "profile.default_content_settings.popups": 0
     }
-
     options.add_experimental_option("prefs", prefs)
-
-    # 리눅스 브라우저 자동 탐색
+    
+    # 💡 수정된 부분: 리눅스(스트림릿/깃허브) 환경 크로미움 브라우저 분기 처리
     if platform.system() == "Linux":
-
-        chromium_path = (
-            shutil.which("chromium")
-            or shutil.which("chromium-browser")
-        )
-
-        chrome_path = (
-            shutil.which("google-chrome")
-            or shutil.which("google-chrome-stable")
-        )
-
-        if chromium_path:
-            options.binary_location = chromium_path
-
-            service = Service(
-                ChromeDriverManager(
-                    chrome_type=ChromeType.CHROMIUM
-                ).install()
-            )
-
-        elif chrome_path:
-            options.binary_location = chrome_path
-            service = Service(
-                ChromeDriverManager().install()
-            )
-
-        else:
-            raise RuntimeError(
-                "Chrome 또는 Chromium을 찾을 수 없습니다."
-            )
-
+        options.binary_location = "/usr/bin/chromium"
+        service = Service(ChromeDriverManager(chrome_type=ChromeType.CHROMIUM).install())
     else:
-        service = Service(
-            ChromeDriverManager().install()
-        )
-
-    driver = None
-    stage = "브라우저 실행"
-    downloaded = False
-
+        service = Service(ChromeDriverManager().install())
+        
+    driver = webdriver.Chrome(service=service, options=options)
+    
     try:
-        print("[1/6] 브라우저 실행", flush=True)
-
-        driver = webdriver.Chrome(
-            service=service,
-            options=options
-        )
-
-        driver.set_page_load_timeout(45)
-
-        stage = "다운로드 환경 설정"
-        print("[2/6] 다운로드 환경 설정", flush=True)
-
-        driver.execute_cdp_cmd(
-            "Page.setDownloadBehavior",
-            {
-                "behavior": "allow",
-                "downloadPath": DOWNLOAD_DIR
-            }
-        )
-
-        url = (
-            "https://dis.kofia.or.kr/websquare/index.jsp"
-            "?w2xPath=/wq/etcann/DISDLSSubscribing.xml"
-            "&divisionId=MDIS04007001000000"
-            "&serviceId=SDIS04007001000"
-        )
-
-        stage = "금투협 홈페이지 접속"
-        print("[3/6] 금투협 홈페이지 접속", flush=True)
-
-        try:
-            driver.get(url)
-
-        except TimeoutException:
-            print(
-                "페이지 로딩 지연 - 요소 확인 진행",
-                flush=True
-            )
-
-        wait = WebDriverWait(driver, 45)
-
-        stage = "상품 목록 로딩"
-        print("[4/6] 상품 목록 로딩", flush=True)
-
-        wait.until(
-            EC.presence_of_element_located(
-                (By.XPATH,
-                 "//table[contains(@id, 'body_table')]")
-            )
-        )
-
-        time.sleep(3)
-
-        target_xpath = (
-            "/html/body/div[1]/div[2]/div/div[2]"
-            "/div[3]/div/div[1]/div[2]/a[1]"
-        )
-
-        stage = "엑셀 다운로드 버튼 클릭"
-        print("[5/6] 엑셀 다운로드 버튼 클릭", flush=True)
-
-        btn = wait.until(
-            EC.element_to_be_clickable(
-                (By.XPATH, target_xpath)
-            )
-        )
-
-        driver.execute_script(
-            "arguments[0].click();", btn
-        )
-
-        stage = "엑셀 다운로드 완료 확인"
-        print("[6/6] 다운로드 완료 대기", flush=True)
-
-        deadline = time.monotonic() + 120
-
-        while time.monotonic() < deadline:
-
-            files = glob.glob(
-                os.path.join(DOWNLOAD_DIR, "*")
-            )
-
-            downloading = [
-                f for f in files
-                if f.lower().endswith(
-                    (".crdownload", ".tmp")
-                )
-            ]
-
-            excel_files = [
-                f for f in files
-                if f.lower().endswith(
-                    (".xls", ".xlsx")
-                )
-                and os.path.getsize(f) > 0
-            ]
-
-            if excel_files and not downloading:
-
-                latest_file = max(
-                    excel_files,
-                    key=os.path.getmtime
-                )
-
-                print(
-                    f"다운로드 성공: {latest_file}",
-                    flush=True
-                )
-
-                downloaded = True
-                return latest_file
-
+        driver.execute_cdp_cmd("Page.setDownloadBehavior", {
+            "behavior": "allow",
+            "downloadPath": DOWNLOAD_DIR
+        })
+        
+        driver.get("https://dis.kofia.or.kr/websquare/index.jsp?w2xPath=/wq/etcann/DISDLSSubscribing.xml&divisionId=MDIS04007001000000&serviceId=SDIS04007001000")
+        wait = WebDriverWait(driver, 30)
+        
+        wait.until(EC.presence_of_element_located((By.XPATH, "//table[contains(@id, 'body_table')]")))
+        time.sleep(10)
+        
+        target_xpath = "/html/body/div[1]/div[2]/div/div[2]/div[3]/div/div[1]/div[2]/a[1]"
+        btn = wait.until(EC.presence_of_element_located((By.XPATH, target_xpath)))
+        
+        driver.execute_script("arguments[0].click();", btn)
+        
+        for i in range(60):
             time.sleep(2)
-
-        raise TimeoutError(
-            f"엑셀 다운로드 실패: "
-            f"{os.listdir(DOWNLOAD_DIR)}"
-        )
-
-    except Exception as e:
-        raise RuntimeError(
-            f"[{stage}] 오류 발생: {e}"
-        ) from e
-
+            if i % 5 == 0:
+                try: driver.execute_script("arguments[0].click();", btn)
+                except: pass
+            files = glob.glob(os.path.join(DOWNLOAD_DIR, "*.*"))
+            excel_files = [f for f in files if f.endswith(".xls") or f.endswith(".xlsx")]
+            if excel_files:
+                time.sleep(2)
+                return excel_files[0]
+        folder_contents = os.listdir(DOWNLOAD_DIR)
+        raise Exception(f"엑셀 다운로드 실패. 폴더 내부 상태: {folder_contents}")
     finally:
-        if driver is not None:
-            try:
-                driver.quit()
-            except Exception as e:
-                print(
-                    f"브라우저 종료 오류: {e}",
-                    flush=True
-                )
-
-        if not downloaded:
-            shutil.rmtree(
-                DOWNLOAD_DIR, ignore_errors=True
-            )
-
+        driver.quit()
 
 def parse_kofia_file(file_path):
-    ext = os.path.splitext(file_path)[1].lower()
-    engine = "xlrd" if ext == ".xls" else "openpyxl"
-
-    raw_df = pd.read_excel(file_path, engine=engine)
+    raw_df = pd.read_excel(file_path, engine="xlrd")
     raw_df.columns = raw_df.columns.astype(str)
     
     # 1. 기초자산 컬럼 인덱스 찾기
