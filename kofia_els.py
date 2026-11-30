@@ -78,7 +78,10 @@ def automate_download():
         driver.quit()
 
 def parse_kofia_file(file_path):
-    raw_df = pd.read_excel(file_path, engine="xlrd")
+    ext = os.path.splitext(file_path)[1].lower()
+    engine = "xlrd" if ext == ".xls" else "openpyxl"
+
+    raw_df = pd.read_excel(file_path, engine=engine)
     raw_df.columns = raw_df.columns.astype(str)
     
     # 1. 기초자산 컬럼 인덱스 찾기
