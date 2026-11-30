@@ -66,9 +66,7 @@ def automate_download():
         
         for i in range(60):
             time.sleep(2)
-            if i % 5 == 0:
-                try: driver.execute_script("arguments[0].click();", btn)
-                except: pass
+            
             files = glob.glob(os.path.join(DOWNLOAD_DIR, "*.*"))
             excel_files = [f for f in files if f.endswith(".xls") or f.endswith(".xlsx")]
             if excel_files:
