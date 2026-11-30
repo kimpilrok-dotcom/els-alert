@@ -16,37 +16,62 @@ st.title("🎯 ELS 상품 현황")
 st.markdown("금투협 최신 데이터 반영")
 
 
-# ===== 금투협 접속 진단 테스트 시작 =====
+
+# ===== 네트워크 진단 테스트 시작 =====
+import socket
 import time
 
-test_url = (
-    "https://dis.kofia.or.kr/websquare/index.jsp"
-    "?w2xPath=/wq/etcann/DISDLSSubscribing.xml"
-    "&divisionId=MDIS04007001000000"
-    "&serviceId=SDIS04007001000"
-)
+st.subheader("네트워크 연결 진단")
 
-st.subheader("금투협 서버 접속 테스트")
+test_hosts = {
+    "Google": "www.google.com",
+    "네이버": "www.naver.com",
+    "금융투자협회": "dis.kofia.or.kr"
+}
 
-start_time = time.monotonic()
+for name, host in test_hosts.items():
 
-try:
-    response = requests.get(
-        test_url,
-        timeout=(10, 20)
-    )
+    st.markdown(f"### {name}")
+    st.write("주소:", host)
 
-    st.write("HTTP 상태코드:", response.status_code)
-    st.write("최종 접속 주소:", response.url)
-    st.write("응답 용량:", len(response.content), "bytes")
-    st.write("응답 시간:", round(time.monotonic() - start_time, 2), "초")
+    # 1. DNS 확인
+    try:
+        addresses = socket.getaddrinfo(
+            host, 443,
+            type=socket.SOCK_STREAM
+        )
 
-except Exception as e:
-    st.error(f"접속 실패: {type(e).__name__}")
-    st.write(str(e))
+        ips = sorted({
+            addr[4][0] for addr in addresses
+        })
+
+        st.success(f"DNS 정상: {', '.join(ips)}")
+
+    except Exception as e:
+        st.error(f"DNS 실패: {e}")
+        continue
+
+    # 2. TCP 연결 확인
+    start = time.monotonic()
+
+    try:
+        with socket.create_connection(
+            (host, 443), timeout=8
+        ):
+            elapsed = round(time.monotonic() - start, 2)
+
+            st.success(
+                f"443 포트 연결 성공: {elapsed}초"
+            )
+
+    except Exception as e:
+        st.error(f"443 포트 연결 실패: {e}")
+
+    st.divider()
 
 st.stop()
-# ===== 금투협 접속 진단 테스트 끝 =====
+# ===== 네트워크 진단 테스트 끝 =====
+
 
 
 @st.cache_data(ttl=3600)
