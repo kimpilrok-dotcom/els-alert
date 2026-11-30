@@ -656,3 +656,4 @@ try:
 
 except Exception as e:
     st.error(f"전체 앱 오류가 발생했습니다: {e}")
+    st.exception(e)
