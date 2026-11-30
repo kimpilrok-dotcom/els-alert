@@ -45,6 +45,7 @@ def automate_download():
         service = Service(ChromeDriverManager().install())
         
     driver = webdriver.Chrome(service=service, options=options)
+    driver.set_page_load_timeout(45)
     
     try:
         driver.execute_cdp_cmd("Page.setDownloadBehavior", {
