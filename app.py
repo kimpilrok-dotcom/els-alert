@@ -15,6 +15,40 @@ st.set_page_config(page_title="ELS 상품 현황", page_icon="🎯", layout="wid
 st.title("🎯 ELS 상품 현황")
 st.markdown("금투협 최신 데이터 반영")
 
+
+# ===== 금투협 접속 진단 테스트 시작 =====
+import time
+
+test_url = (
+    "https://dis.kofia.or.kr/websquare/index.jsp"
+    "?w2xPath=/wq/etcann/DISDLSSubscribing.xml"
+    "&divisionId=MDIS04007001000000"
+    "&serviceId=SDIS04007001000"
+)
+
+st.subheader("금투협 서버 접속 테스트")
+
+start_time = time.monotonic()
+
+try:
+    response = requests.get(
+        test_url,
+        timeout=(10, 20)
+    )
+
+    st.write("HTTP 상태코드:", response.status_code)
+    st.write("최종 접속 주소:", response.url)
+    st.write("응답 용량:", len(response.content), "bytes")
+    st.write("응답 시간:", round(time.monotonic() - start_time, 2), "초")
+
+except Exception as e:
+    st.error(f"접속 실패: {type(e).__name__}")
+    st.write(str(e))
+
+st.stop()
+# ===== 금투협 접속 진단 테스트 끝 =====
+
+
 @st.cache_data(ttl=3600)
 def get_data():
     path = automate_download()
