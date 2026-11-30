@@ -1,0 +1,41 @@
+
+name: KOFIA Network Test
+
+on:
+  workflow_dispatch:
+
+jobs:
+  network-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Test KOFIA Connection
+        run: |
+          python - <<'PY'
+          import socket
+          import time
+
+          hosts = [
+              "www.google.com",
+              "www.naver.com",
+              "dis.kofia.or.kr"
+          ]
+
+          for host in hosts:
+              print(f"\n=== {host} ===")
+
+              try:
+                  ip = socket.gethostbyname(host)
+                  print("DNS:", ip)
+
+                  start = time.monotonic()
+
+                  with socket.create_connection(
+                      (host, 443), timeout=10
+                  ):
+                      elapsed = time.monotonic() - start
+                      print(f"TCP 연결 성공: {elapsed:.2f}초")
+
+              except Exception as e:
+                  print(f"연결 실패: {e}")
+          PY
