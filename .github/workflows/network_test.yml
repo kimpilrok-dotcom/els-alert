@@ -9,36 +9,33 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Test KOFIA KRX DART Connection
+      - name: Test KRX HTTP Connection
         run: |
           python - <<'PY'
-          import socket
+          import urllib.request
           import time
 
-          hosts = [
-              "www.google.com",
-              "www.naver.com",
-              "dis.kofia.or.kr",
-              "tip.krx.co.kr",
-              "dart.fss.or.kr",
-              "opendart.fss.or.kr"
+          urls = [
+              "https://tip.krx.co.kr/",
+              "https://tip.krx.co.kr/TIP030400.cmd",
+              "https://dart.fss.or.kr/"
           ]
 
-          for host in hosts:
-              print(f"\n=== {host} ===")
+          for url in urls:
+              print(f"\n=== {url} ===")
 
               try:
-                  ip = socket.gethostbyname(host)
-                  print("DNS:", ip)
-
                   start = time.monotonic()
+                  req = urllib.request.Request(url)
 
-                  with socket.create_connection(
-                      (host, 443), timeout=10
-                  ):
-                      elapsed = time.monotonic() - start
-                      print(f"TCP SUCCESS: {elapsed:.2f}s")
+                  with urllib.request.urlopen(req, timeout=20) as r:
+                      data = r.read()
+                      print("HTTP STATUS:", r.status)
+                      print("FINAL URL:", r.url)
+                      print("DATA SIZE:", len(data))
+                      print("TIME:", round(time.monotonic()-start, 2))
+                      print("CONTENT:", data[:1000].decode("utf-8", errors="replace"))
 
               except Exception as e:
-                  print(f"TCP FAILED: {e}")
+                  print("FAILED:", e)
           PY
