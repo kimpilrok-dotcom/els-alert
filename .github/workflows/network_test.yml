@@ -9,51 +9,6 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Install Selenium
-        run: pip install selenium
-
-      - name: Test KRX Browser
+      - name: Check Server Location
         run: |
-          python -u - <<'PY'
-          import time
-          from selenium import webdriver
-          from selenium.webdriver.common.by import By
-          from selenium.webdriver.support.ui import WebDriverWait
-
-          options = webdriver.ChromeOptions()
-          options.add_argument("--headless=new")
-          options.add_argument("--no-sandbox")
-          options.add_argument("--disable-dev-shm-usage")
-          options.add_argument("--window-size=1920,1080")
-
-          driver = webdriver.Chrome(options=options)
-
-          try:
-              driver.set_page_load_timeout(60)
-
-              driver.get("https://tip.krx.co.kr/")
-
-              print("MAIN TITLE:", driver.title)
-
-              driver.get(
-                  "https://tip.krx.co.kr/TIP010100.cmd"
-              )
-
-              print("PAGE TITLE:", driver.title)
-
-              WebDriverWait(driver, 30).until(
-                  lambda d: d.find_elements(By.TAG_NAME, "iframe")
-              )
-
-              frame = driver.find_element(By.TAG_NAME, "iframe")
-              print("IFRAME:", frame.get_attribute("src"))
-
-              driver.switch_to.frame(frame)
-              time.sleep(10)
-
-              print("=== FRAME CONTENT ===")
-              print(driver.find_element(By.TAG_NAME, "body").text[:6000])
-
-          finally:
-              driver.quit()
-          PY
+          curl -sS --max-time 20 https://ipinfo.io/json
