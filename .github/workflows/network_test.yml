@@ -9,36 +9,61 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Inspect KRX Menu
+      - name: Inspect KRX Product Pages
         run: |
           python - <<'PY'
           import urllib.request
 
-          url = "https://tip.krx.co.kr/"
-
-          with urllib.request.urlopen(url, timeout=30) as r:
-              html = r.read().decode("utf-8", errors="replace")
-              print("HTTP STATUS:", r.status)
-              print("HTML SIZE:", len(html))
-
-          print("\n=== KRX MENU AND LINKS ===")
-
-          keywords = [
-              ".cmd",
-              ".jsp",
-              "청약",
-              "매매",
-              "개별종목",
-              "KID",
-              "href=",
-              "onclick",
-              "iframe",
-              "script src"
+          urls = [
+              "https://tip.krx.co.kr/TIP010100.cmd",
+              "https://tip.krx.co.kr/TIP010400.cmd"
           ]
 
-          for number, line in enumerate(html.splitlines(), 1):
-              if any(k.lower() in line.lower() for k in keywords):
-                  print(f"{number}: {line.strip()}")
+          keywords = [
+              "script",
+              "ajax",
+              "fetch(",
+              "url:",
+              "url :",
+              ".cmd",
+              ".json",
+              "grid",
+              "excel",
+              "download",
+              "isin",
+              "isuCd",
+              "상품명",
+              "종목코드",
+              "기초자산",
+              "수익률",
+              "낙인",
+              "상환",
+              "청약",
+              "onclick",
+              "iframe",
+              "<form",
+              "<input"
+          ]
 
-          print("\n=== END ===")
+          for url in urls:
+              print(f"\n=== {url} ===")
+
+              try:
+                  with urllib.request.urlopen(url, timeout=30) as r:
+                      html = r.read().decode("utf-8", errors="replace")
+
+                      print("HTTP STATUS:", r.status)
+                      print("FINAL URL:", r.url)
+                      print("HTML SIZE:", len(html))
+
+                  print("\n=== PAGE STRUCTURE ===")
+
+                  for number, line in enumerate(html.splitlines(), 1):
+                      if any(k.lower() in line.lower() for k in keywords):
+                          print(f"{number}: {line.strip()}")
+
+              except Exception as e:
+                  print("FAILED:", e)
+
+              print("\n=== END ===")
           PY
