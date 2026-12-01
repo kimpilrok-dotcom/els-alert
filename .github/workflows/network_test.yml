@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Test KOFIA Connection
+      - name: Test KOFIA KRX DART Connection
         run: |
           python - <<'PY'
           import socket
@@ -37,8 +37,8 @@ jobs:
                       (host, 443), timeout=10
                   ):
                       elapsed = time.monotonic() - start
-                      print(f"TCP 연결 성공: {elapsed:.2f}초")
+                      print(f"TCP SUCCESS: {elapsed:.2f}s")
 
               except Exception as e:
-                  print(f"연결 실패: {e}")
+                  print(f"TCP FAILED: {e}")
           PY
