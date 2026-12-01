@@ -9,61 +9,92 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Inspect KRX Product Pages
+      - name: Inspect KRX Data Server
         run: |
           python - <<'PY'
           import urllib.request
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlparse
 
-          urls = [
-              "https://tip.krx.co.kr/TIP010100.cmd",
-              "https://tip.krx.co.kr/TIP010400.cmd"
-          ]
+          class PageParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.frames = []
+                  self.scripts = []
 
-          keywords = [
-              "script",
-              "ajax",
-              "fetch(",
-              "url:",
-              "url :",
-              ".cmd",
-              ".json",
-              "grid",
-              "excel",
-              "download",
-              "isin",
-              "isuCd",
-              "상품명",
-              "종목코드",
-              "기초자산",
-              "수익률",
-              "낙인",
-              "상환",
-              "청약",
-              "onclick",
-              "iframe",
-              "<form",
-              "<input"
-          ]
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  src = attrs.get("src")
 
-          for url in urls:
-              print(f"\n=== {url} ===")
+                  if tag == "iframe" and src:
+                      self.frames.append(src)
+
+                  if tag == "script" and src:
+                      self.scripts.append(src)
+
+          urls = {
+              "PRODUCT LIST": "https://tip.krx.co.kr/TIP010100.cmd",
+              "PRODUCT DETAIL": "https://tip.krx.co.kr/TIP010400.cmd"
+          }
+
+          for name, url in urls.items():
+              print(f"\n=== {name} ===")
 
               try:
                   with urllib.request.urlopen(url, timeout=30) as r:
                       html = r.read().decode("utf-8", errors="replace")
-
                       print("HTTP STATUS:", r.status)
-                      print("FINAL URL:", r.url)
-                      print("HTML SIZE:", len(html))
 
-                  print("\n=== PAGE STRUCTURE ===")
+                  parser = PageParser()
+                  parser.feed(html)
 
-                  for number, line in enumerate(html.splitlines(), 1):
-                      if any(k.lower() in line.lower() for k in keywords):
-                          print(f"{number}: {line.strip()}")
+                  for src in parser.frames:
+                      frame_url = urljoin(url, src)
+                      print("IFRAME URL:", frame_url)
+
+                      if urlparse(frame_url).hostname != "data.krx.co.kr":
+                          continue
+
+                      with urllib.request.urlopen(frame_url, timeout=30) as r:
+                          data = r.read().decode("utf-8", errors="replace")
+
+                          print("DATA HTTP STATUS:", r.status)
+                          print("DATA FINAL URL:", r.url)
+                          print("DATA SIZE:", len(data))
+
+                      frame_parser = PageParser()
+                      frame_parser.feed(data)
+
+                      print("\n=== JAVASCRIPT FILES ===")
+                      for script in frame_parser.scripts:
+                          print(script)
+
+                      print("\n=== DATA KEYWORDS ===")
+                      keywords = [
+                          "MDCSTAT",
+                          "screenId",
+                          "bld",
+                          "ajax",
+                          "getJson",
+                          "getData",
+                          "download",
+                          "excel",
+                          "loader"
+                      ]
+
+                      count = 0
+                      for number, line in enumerate(data.splitlines(), 1):
+                          if any(k.lower() in line.lower() for k in keywords):
+                              print(f"{number}: {line.strip()[:500]}")
+                              count += 1
+                              if count >= 60:
+                                  break
+
+                  if not parser.frames:
+                      print("NO IFRAME FOUND")
 
               except Exception as e:
                   print("FAILED:", e)
 
-              print("\n=== END ===")
+          print("\n=== END ===")
           PY
