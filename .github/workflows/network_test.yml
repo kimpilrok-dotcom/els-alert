@@ -18,7 +18,10 @@ jobs:
           hosts = [
               "www.google.com",
               "www.naver.com",
-              "dis.kofia.or.kr"
+              "dis.kofia.or.kr",
+              "tip.krx.co.kr",
+              "dart.fss.or.kr",
+              "opendart.fss.or.kr"
           ]
 
           for host in hosts:
