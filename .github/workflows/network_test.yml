@@ -9,92 +9,51 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Inspect KRX Data Server
+      - name: Install Selenium
+        run: pip install selenium
+
+      - name: Test KRX Browser
         run: |
-          python - <<'PY'
-          import urllib.request
-          from html.parser import HTMLParser
-          from urllib.parse import urljoin, urlparse
+          python -u - <<'PY'
+          import time
+          from selenium import webdriver
+          from selenium.webdriver.common.by import By
+          from selenium.webdriver.support.ui import WebDriverWait
 
-          class PageParser(HTMLParser):
-              def __init__(self):
-                  super().__init__()
-                  self.frames = []
-                  self.scripts = []
+          options = webdriver.ChromeOptions()
+          options.add_argument("--headless=new")
+          options.add_argument("--no-sandbox")
+          options.add_argument("--disable-dev-shm-usage")
+          options.add_argument("--window-size=1920,1080")
 
-              def handle_starttag(self, tag, attrs):
-                  attrs = dict(attrs)
-                  src = attrs.get("src")
+          driver = webdriver.Chrome(options=options)
 
-                  if tag == "iframe" and src:
-                      self.frames.append(src)
+          try:
+              driver.set_page_load_timeout(60)
 
-                  if tag == "script" and src:
-                      self.scripts.append(src)
+              driver.get("https://tip.krx.co.kr/")
 
-          urls = {
-              "PRODUCT LIST": "https://tip.krx.co.kr/TIP010100.cmd",
-              "PRODUCT DETAIL": "https://tip.krx.co.kr/TIP010400.cmd"
-          }
+              print("MAIN TITLE:", driver.title)
 
-          for name, url in urls.items():
-              print(f"\n=== {name} ===")
+              driver.get(
+                  "https://tip.krx.co.kr/TIP010100.cmd"
+              )
 
-              try:
-                  with urllib.request.urlopen(url, timeout=30) as r:
-                      html = r.read().decode("utf-8", errors="replace")
-                      print("HTTP STATUS:", r.status)
+              print("PAGE TITLE:", driver.title)
 
-                  parser = PageParser()
-                  parser.feed(html)
+              WebDriverWait(driver, 30).until(
+                  lambda d: d.find_elements(By.TAG_NAME, "iframe")
+              )
 
-                  for src in parser.frames:
-                      frame_url = urljoin(url, src)
-                      print("IFRAME URL:", frame_url)
+              frame = driver.find_element(By.TAG_NAME, "iframe")
+              print("IFRAME:", frame.get_attribute("src"))
 
-                      if urlparse(frame_url).hostname != "data.krx.co.kr":
-                          continue
+              driver.switch_to.frame(frame)
+              time.sleep(10)
 
-                      with urllib.request.urlopen(frame_url, timeout=30) as r:
-                          data = r.read().decode("utf-8", errors="replace")
+              print("=== FRAME CONTENT ===")
+              print(driver.find_element(By.TAG_NAME, "body").text[:6000])
 
-                          print("DATA HTTP STATUS:", r.status)
-                          print("DATA FINAL URL:", r.url)
-                          print("DATA SIZE:", len(data))
-
-                      frame_parser = PageParser()
-                      frame_parser.feed(data)
-
-                      print("\n=== JAVASCRIPT FILES ===")
-                      for script in frame_parser.scripts:
-                          print(script)
-
-                      print("\n=== DATA KEYWORDS ===")
-                      keywords = [
-                          "MDCSTAT",
-                          "screenId",
-                          "bld",
-                          "ajax",
-                          "getJson",
-                          "getData",
-                          "download",
-                          "excel",
-                          "loader"
-                      ]
-
-                      count = 0
-                      for number, line in enumerate(data.splitlines(), 1):
-                          if any(k.lower() in line.lower() for k in keywords):
-                              print(f"{number}: {line.strip()[:500]}")
-                              count += 1
-                              if count >= 60:
-                                  break
-
-                  if not parser.frames:
-                      print("NO IFRAME FOUND")
-
-              except Exception as e:
-                  print("FAILED:", e)
-
-          print("\n=== END ===")
+          finally:
+              driver.quit()
           PY
